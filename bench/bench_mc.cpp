@@ -44,14 +44,17 @@ static const char* name(Estimator e) {
 static void table(const char* title, double reference, int paths, int reps,
                   const std::function<McResult(Rng&, Estimator, Math)>& f) {
     std::printf("\n%s; %d paths per estimate, %d estimates each; reference price %.5f\n", title, paths, reps, reference);
-    std::printf("  %-22s %10s %10s %12s %10s %10s\n", "estimator", "mean", "bias/SE", "variance", "reduction", "us/est");
-    double base = 0;
+    std::printf("  %-22s %10s %10s %12s %10s %10s %12s\n", "estimator", "mean", "bias/SE", "variance", "reduction", "us/est",
+                "efficiency");
+    double base = 0, base_t = 0;
     for (Estimator e : {Estimator::Plain, Estimator::Antithetic, Estimator::ControlVariate, Estimator::AntitheticControl}) {
         Stats st = measure([&](Rng& r) { return f(r, e, Math::Simd); }, reps, 1000);
-        if (e == Estimator::Plain) base = st.var;
+        if (e == Estimator::Plain) base = st.var, base_t = st.us_per_estimate;
+        // bias/SE uses the standard error of the mean of all estimates.
+        // Efficiency: plain's variance x time over this one's (higher is better).
         const double se = std::sqrt(st.var / reps);
-        std::printf("  %-22s %10.5f %10.2f %12.3e %9.1f%% %10.1f\n", name(e), st.mean, (st.mean - reference) / se, st.var,
-                    100 * (1 - st.var / base), st.us_per_estimate);
+        std::printf("  %-22s %10.5f %10.2f %12.3e %9.1f%% %10.1f %11.1fx\n", name(e), st.mean, (st.mean - reference) / se,
+                    st.var, 100 * (1 - st.var / base), st.us_per_estimate, base * base_t / (st.var * st.us_per_estimate));
     }
     for (Estimator e : {Estimator::Plain, Estimator::AntitheticControl}) {
         Stats sc = measure([&](Rng& r) { return f(r, e, Math::Scalar); }, reps, 1000);

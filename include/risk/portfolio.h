@@ -87,6 +87,9 @@ public:
     double price(double spot, double vol, double rate, double div_yield) const override {
         return binomial_tree(type_, true, spot, strike_, expiry_, rate, div_yield, vol, steps_).price;
     }
+    OptionType type() const { return type_; }
+    double strike() const { return strike_; }
+    double expiry() const { return expiry_; }
     std::string describe() const override {
         return std::string("American ") + (type_ == OptionType::Call ? "call" : "put") + " #" +
                std::to_string(underlying()) + " K=" + std::to_string(strike_) + " T=" + std::to_string(expiry_);

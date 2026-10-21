@@ -59,6 +59,37 @@ static void time_it(const char* label, const std::vector<Position>& book, const 
                 threads, ms[ms.size() / 2], ms.back(), checksum / 21);
 }
 
+// Accuracy of the 100-step tree the engine uses, against a 2,000-step tree,
+// on the American options of a benchmark book.
+static void tree_accuracy(const std::vector<Position>& book, const MarketData& m) {
+    std::vector<double> dp, dpr, dd, dg, dv;
+    for (const Position& pos : book) {
+        auto* am = dynamic_cast<const AmericanOption*>(pos.instrument.get());
+        if (!am || dp.size() >= 1000) continue;
+        const int u = am->underlying();
+        const auto uu = static_cast<std::size_t>(u);
+        AmericanOption fine(u, am->type(), am->strike(), am->expiry(), 2000);
+        const Greeks a = am->value(m.spot[uu], m.vol[uu], m.rate, m.div_yield[uu]);
+        const Greeks b = fine.value(m.spot[uu], m.vol[uu], m.rate, m.div_yield[uu]);
+        dp.push_back(std::abs(a.price - b.price));
+        if (b.price > 0.05) dpr.push_back(std::abs(a.price - b.price) / b.price);
+        dd.push_back(std::abs(a.delta - b.delta));
+        dg.push_back(std::abs(a.gamma - b.gamma) / std::max(std::abs(b.gamma), 1e-3));
+        dv.push_back(std::abs(a.vega - b.vega) / std::max(std::abs(b.vega), 1.0));
+    }
+    auto q = [](std::vector<double> v, double p) {
+        std::sort(v.begin(), v.end());
+        return v[static_cast<std::size_t>(p * static_cast<double>(v.size() - 1))];
+    };
+    std::printf("100-step vs 2000-step tree, %zu American options from the book: median / p95 / max abs error\n", dp.size());
+    std::printf("  price            %.4f / %.4f / %.4f (spot 50 to 149)\n", q(dp, .5), q(dp, .95), q(dp, 1));
+    std::printf("  price, relative  %.3f%% / %.3f%% / %.3f%% (options worth over 0.05, n=%zu)\n", 100 * q(dpr, .5),
+                100 * q(dpr, .95), 100 * q(dpr, 1), dpr.size());
+    std::printf("  delta            %.4f / %.4f / %.4f\n", q(dd, .5), q(dd, .95), q(dd, 1));
+    std::printf("  gamma, relative  %.2f%% / %.2f%% / %.2f%%\n", 100 * q(dg, .5), 100 * q(dg, .95), 100 * q(dg, 1));
+    std::printf("  vega, relative   %.2f%% / %.2f%% / %.2f%%\n", 100 * q(dv, .5), 100 * q(dv, .95), 100 * q(dv, 1));
+}
+
 int main() {
     const MarketData m = make_market();
     const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
@@ -72,6 +103,7 @@ int main() {
     }
     const auto mixed = make_book(10'000, 0.1, 2);
     const auto amer = make_book(10'000, 1.0, 3);
+    tree_accuracy(amer, m);
     for (unsigned th : {1u, hw}) {
         time_it("10% of options American: Greeks", mixed, m, false, th);
         time_it("10% of options American: Greeks + 21 scen.", mixed, m, true, th);
