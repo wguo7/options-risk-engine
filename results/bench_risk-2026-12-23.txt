@@ -1,0 +1,23 @@
+hardware threads: 12
+European + stock: price and Greeks             10000 positions  1 thr  median     0.20 ms  max     0.26 ms  (delta -136.4)
+European + stock: Greeks + 21 scenarios        10000 positions  1 thr  median     3.69 ms  max     3.73 ms  (delta -136.4)
+European + stock: price and Greeks             10000 positions  12 thr  median     0.10 ms  max     0.11 ms  (delta -136.4)
+European + stock: Greeks + 21 scenarios        10000 positions  12 thr  median     0.73 ms  max     0.86 ms  (delta -136.4)
+European + stock: price and Greeks            100000 positions  1 thr  median     2.29 ms  max     2.43 ms  (delta 12897.1)
+European + stock: Greeks + 21 scenarios       100000 positions  1 thr  median    38.25 ms  max    40.46 ms  (delta 12897.1)
+European + stock: price and Greeks            100000 positions  12 thr  median     0.47 ms  max     0.55 ms  (delta 12897.1)
+European + stock: Greeks + 21 scenarios       100000 positions  12 thr  median     7.41 ms  max     9.30 ms  (delta 12897.1)
+100-step vs 2000-step tree, 1000 American options from the book: median / p95 / max abs error
+  price            0.0128 / 0.0583 / 0.1010 (spot 50 to 149)
+  price, relative  0.113% / 0.448% / 1.878% (options worth over 0.05, n=985)
+  delta            0.0002 / 0.0008 / 0.0018
+  gamma, relative  0.26% / 0.69% / 1036.15%
+  vega, relative   1.15% / 4.59% / 10.71%
+10% of options American: Greeks                10000 positions  1 thr  median    14.64 ms  max    22.24 ms  (delta 4717.8)
+10% of options American: Greeks + 21 scen.     10000 positions  1 thr  median    78.96 ms  max    87.09 ms  (delta 4717.8)
+all options American: Greeks                   10000 positions  1 thr  median   150.65 ms  max   186.77 ms  (delta 4700.8)
+all options American: Greeks + 21 scen.        10000 positions  1 thr  median   786.71 ms  max   847.32 ms  (delta 4700.8)
+10% of options American: Greeks                10000 positions  12 thr  median     3.19 ms  max     3.40 ms  (delta 4717.8)
+10% of options American: Greeks + 21 scen.     10000 positions  12 thr  median    15.36 ms  max    16.81 ms  (delta 4717.8)
+all options American: Greeks                   10000 positions  12 thr  median    26.02 ms  max    26.81 ms  (delta 4700.8)
+all options American: Greeks + 21 scen.        10000 positions  12 thr  median   133.26 ms  max   172.14 ms  (delta 4700.8)

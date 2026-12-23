@@ -1,0 +1,27 @@
+European call, S=100 K=100 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 2000 estimates each; reference price 13.61642
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                    13.61100      -1.07    5.141e-02       0.0%       38.1         1.0x
+  antithetic               13.61553      -0.23    2.992e-02      41.8%       25.7         2.5x
+  control variate          13.61277      -1.96    6.942e-03      86.5%       37.9         7.4x
+  antithetic + control     13.61751       1.18    1.712e-03      96.7%       27.3        42.0x
+  speed, plain                scalar 98.0 us, SIMD 37.6 us per estimate: 2.61x
+  speed, antithetic + control scalar 70.2 us, SIMD 24.8 us per estimate: 2.83x
+
+European call, S=100 K=130 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 2000 estimates each; reference price 4.39196
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                     4.38900      -0.98    1.830e-02       0.0%       37.4         1.0x
+  antithetic                4.39169      -0.10    1.574e-02      14.0%       25.3         1.7x
+  control variate           4.38909      -1.47    7.629e-03      58.3%       37.8         2.4x
+  antithetic + control      4.39217       0.45    4.294e-04      97.7%       25.3        63.1x
+  speed, plain                scalar 103.6 us, SIMD 39.5 us per estimate: 2.62x
+  speed, antithetic + control scalar 73.4 us, SIMD 26.1 us per estimate: 2.81x
+
+Asian reference: 20M paths, antithetic + control, 8.15641 +/- 0.00012 (1 SE)
+Arithmetic Asian call, 12 monthly averaging dates, S=K=100 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 500 estimates each; reference price 8.15641
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                     8.15449      -0.33    1.693e-02       0.0%      398.9         1.0x
+  antithetic                8.15523      -0.28    8.770e-03      48.2%      304.2         2.5x
+  control variate           8.15654       0.55    2.834e-05      99.8%      424.3       561.4x
+  antithetic + control      8.15655       0.64    2.538e-05      99.9%      279.7       951.2x
+  speed, plain                scalar 847.6 us, SIMD 391.7 us per estimate: 2.16x
+  speed, antithetic + control scalar 522.4 us, SIMD 276.7 us per estimate: 1.89x

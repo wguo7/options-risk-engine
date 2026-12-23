@@ -10,15 +10,15 @@ make sanitize   # the same tests under AddressSanitizer + UBSan
 make bench      # risk engine timing, then Monte Carlo variance and speed
 ```
 
-The Makefile builds with `clang++ -std=c++20 -O3 -march=native`, links GoogleTest (Homebrew on macOS), and links Apple's Accelerate framework on macOS. Elsewhere the Monte Carlo code falls back to scalar math, so the SIMD path is macOS only. It has only been built on macOS so far.
+The Makefile builds with the system C++ compiler (Apple clang on macOS) and `-std=c++20 -O3 -march=native`, links GoogleTest (Homebrew on macOS), and links Apple's Accelerate framework on macOS. Elsewhere the Monte Carlo code falls back to scalar math, so the SIMD path is macOS only. It has only been built on macOS so far.
 
 ## Results
 
-Measured on 2026-10-20 on an Apple M6 Mac mini (12 cores: 2 "Super", 4 performance, 6 efficiency) with macOS 27 and Apple clang 21. Raw output is in `results/`.
+Measured on 2026-10-20 on an Apple M6 Mac mini (12 cores: 2 "Super", 4 performance, 6 efficiency) with macOS 27 and Apple clang 21. Raw output is in `results/`. A second run on 2026-12-23 from a fresh clone (the files dated `2026-12-23`) reproduced every accuracy and variance figure exactly, and its median times were 18% shorter to 25% longer than the ones below.
 
 ### Risk engine
 
-Each run computes price, delta, gamma, vega, theta and rho for every position, multiplies by the signed quantity, and sums per underlying. Greeks are per share (no contract multiplier), so the summed delta is in shares and vega is not bucketed by expiry. With the scenario grid it also revalues every position under 21 shocks: spot down or up 2%, 5% and 10% or unchanged, times volatility down 5 points, unchanged or up 5 points. Portfolios are random: 100 underlyings with volatilities from 15% to 64.5% (so a 5-point shock never goes below 10%), 10% stock positions, and options with strikes from 70% to 130% of spot and expiries from 1 week to 2 years. American options use a 100-step tree. Their price, delta, gamma and theta come from one tree, and vega and rho from four more trees with the volatility bumped 1 point or the rate 1 basis point each way. Times are the median of 20 runs after one warm-up run. The multi-threaded runs start their threads on every run and give each thread an equal, contiguous slice of positions, so a slice with more American options finishes last. That, and the 12 cores being of three speeds, is why 12 threads give only 2.3x to 5x.
+Each run computes price, delta, gamma, vega, theta and rho for every position, multiplies by the signed quantity, and sums per underlying. Greeks are per share (no contract multiplier), so the summed delta is in shares and vega is not bucketed by expiry. With the scenario grid it also revalues every position under 21 shocks: spot down or up 2%, 5% and 10% or unchanged, times volatility down 5 points, unchanged or up 5 points. Portfolios are random: 100 underlyings with volatilities from 15% to 64.5% (so a 5-point shock never goes below 10%), 10% stock positions, and options with strikes from 70% to 130% of spot and expiries from 1 week to 2 years. American options use a 100-step tree. Their price, delta, gamma and theta come from one tree, and vega and rho from four more trees with the volatility bumped 1 point or the rate 1 basis point each way. Times are the median of 20 runs after one warm-up run. The multi-threaded runs start their threads on every run and give each thread an equal, contiguous slice of positions, so a slice with more American options finishes last. That, and the 12 cores being of three speeds, is why 12 threads give only 2.2x to 5.7x.
 
 | Portfolio | Positions | Greeks only, 1 thread | Greeks only, 12 threads | Greeks + 21 scenarios, 1 thread | Greeks + 21 scenarios, 12 threads |
 |---|---|---|---|---|---|
@@ -65,7 +65,7 @@ Paths are simulated in batches of 512 or 1,024. The logarithms, square roots, si
 | Asian call, plain | 806 µs | 389 µs | 2.1x |
 | Asian call, antithetic + control | 533 µs | 295 µs | 1.8x |
 
-These timings moved by up to 60% between runs on this machine, which was running other work (the plain European estimate took 39 µs in one run and 61 µs in another). The ratios are steadier.
+These timings move between runs on this machine, which was running other work: the plain European estimate took 61 µs in the October variance table, 46 µs in the October speed test and 38 µs in both on 2026-12-23. The ratios are steadier: 2.6x, 2.8x, 2.2x and 1.9x in the December run, in the order of the table.
 
 ## Design
 
