@@ -146,7 +146,7 @@ public:
                 p.by_underlying[u] += pos.instrument->value(S, v, m.rate, q) * pos.quantity;
                 for (std::size_t k = 0; k < ns; ++k) {
                     const Shock& sh = scenarios_[k];
-                    const double vs = std::max(v + sh.vol_abs, 1e-4);
+                    const double vs = std::max(v + sh.vol_abs, 0.0);
                     p.scenario_value[k] += pos.instrument->price(S * (1 + sh.spot_rel), vs, m.rate, q) * pos.quantity;
                 }
             }

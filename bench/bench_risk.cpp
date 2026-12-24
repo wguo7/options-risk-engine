@@ -12,7 +12,7 @@
 using namespace risk;
 
 // n positions over 100 underlyings: 10% stock, the rest options with random
-// strikes (70% to 130% of spot) and expiries (1 week to 2 years), of which
+// strikes (70% to 130% of spot) and expiries (1 week to 2 years and 1 week), of which
 // `american_share` are American (binomial, 100 steps) and the rest European.
 static std::vector<Position> make_book(std::size_t n, double american_share, std::uint64_t seed) {
     std::mt19937_64 rng(seed);

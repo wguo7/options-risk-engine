@@ -275,3 +275,78 @@ TEST(Binomial, LowVolatilityGreeksMatchBlackScholes) {
         EXPECT_NEAR(t.theta, b.theta, 0.1 * std::abs(b.theta)) << K;
     }
 }
+
+// value() and price() must be the same number at every volatility, and near the closed form where one exists.
+TEST(Binomial, ValueAndPriceAgreeAcrossVolatilities) {
+    const double S = 100, T = 1, q = 0;
+    for (double r : {0.0, 0.02, 0.05, 0.10})
+        for (double v = 0; v < 0.6; v += v < 0.05 ? 0.0005 : 0.01)
+            for (double m : {-1.0, 0.0, 1.0}) {
+                const double K = S * std::exp(r * T + m * v);
+                SCOPED_TRACE(testing::Message() << "r " << r << " v " << v << " K " << K);
+                for (OptionType t : {OptionType::Call, OptionType::Put}) {
+                    const AmericanOption o(0, t, K, T);
+                    EXPECT_DOUBLE_EQ(o.value(S, v, r, q).price, o.price(S, v, r, q));
+                }
+                // Without dividends the American call equals the European one.
+                const double bs = black_scholes(OptionType::Call, S, K, T, r, q, v).price;
+                EXPECT_NEAR(AmericanOption(0, OptionType::Call, K, T).price(S, v, r, q), bs, 0.02 * bs + 0.011);
+            }
+}
+
+// An unchanged market is zero profit and loss, at volatilities down to zero.
+TEST(RiskEngineLowVolatility, ZeroShockHasZeroPnl) {
+    for (double v : {0.0, 0.0005, 0.005, 0.01, 0.012, 0.02, 0.05}) {
+        const double K = 100 * std::exp(0.05);
+        std::vector<Position> book{{std::make_shared<AmericanOption>(0, OptionType::Call, K, 1.0), 10},
+                                   {std::make_shared<AmericanOption>(0, OptionType::Put, K, 1.0), 10},
+                                   {std::make_shared<EuropeanOption>(0, OptionType::Call, K, 1.0), 10}};
+        EXPECT_NEAR(RiskEngine({{0, 0}}).run(book, {{100}, {v}, {0}, 0.05}).scenario_pnl[0], 0, 1e-9) << v;
+    }
+}
+
+// Exercised at once, a put is K - S: delta -1, no gamma, no theta.
+TEST(Binomial, ImmediatelyExercisedPutAtLowVolatility) {
+    for (double v : {0.0, 1e-4, 0.001, 0.003}) {
+        const Greeks g = binomial_greeks(OptionType::Put, true, 99.95, 100, 1, 0.10, 0, v, 100);
+        EXPECT_NEAR(g.price, 0.05, 1e-9) << v;
+        EXPECT_NEAR(g.delta, -1, 1e-9) << v;
+        EXPECT_NEAR(g.gamma, 0, 1e-9) << v;
+        EXPECT_NEAR(g.theta, 0, 1e-9) << v;
+    }
+}
+
+// Finite-difference values from Longstaff and Schwartz (2001), Table 1: K = 40, r = 6%, T = 1.
+TEST(Binomial, AmericanPutMatchesPublishedValues) {
+    const double cases[][3] = {{36, 0.2, 4.478}, {38, 0.2, 3.250}, {40, 0.2, 2.314}, {42, 0.2, 1.617}, {44, 0.2, 1.110},
+                               {36, 0.4, 7.101}, {38, 0.4, 6.148}, {40, 0.4, 5.312}, {42, 0.4, 4.582}, {44, 0.4, 3.948}};
+    for (const auto& c : cases)
+        EXPECT_NEAR(binomial_tree(OptionType::Put, true, c[0], 40, 1, 0.06, 0, c[1], 2000).price, c[2], 0.01)
+            << "S " << c[0] << " v " << c[1];
+}
+
+// With no volatility the closed form's Greeks are the limits of the formula.
+TEST(BlackScholes, ZeroVolatilityGreeks) {
+    for (OptionType t : {OptionType::Call, OptionType::Put})
+        for (double K : {80.0, 120.0}) {
+            const Greeks a = black_scholes(t, 100, K, 1.5, 0.05, 0.02, 0), b = black_scholes(t, 100, K, 1.5, 0.05, 0.02, 1e-5);
+            EXPECT_NEAR(a.price, b.price, 1e-9);
+            EXPECT_NEAR(a.delta, b.delta, 1e-9);
+            EXPECT_NEAR(a.theta, b.theta, 1e-9);
+            EXPECT_NEAR(a.rho, b.rho, 1e-9);
+        }
+}
+
+// No budget is silently cut: antithetic runs round an odd one up to a whole pair.
+TEST(MonteCarlo, UsesTheWholePathBudget) {
+    const GbmModel g{100, 100, 1, 0.05, 0.01, 0.3};
+    for (int paths : {1, 2, 3, 999, 1025, 10002, 10007})
+        for (Estimator e : {Estimator::Plain, Estimator::Antithetic, Estimator::ControlVariate, Estimator::AntitheticControl}) {
+            const bool anti = e == Estimator::Antithetic || e == Estimator::AntitheticControl;
+            Rng a(1), b(1);
+            const McResult x = mc_european_call(g, paths, e, a, Math::Simd), y = mc_asian_call(g, 12, paths, e, b, Math::Simd);
+            EXPECT_EQ(x.paths, paths + (anti ? paths % 2 : 0));
+            EXPECT_EQ(y.paths, x.paths);
+            EXPECT_TRUE(std::isfinite(x.price) && std::isfinite(y.price));
+        }
+}

@@ -35,7 +35,11 @@ inline Greeks black_scholes(OptionType type, double S, double K, double T, doubl
         double itm = type == OptionType::Call ? fwd - K * disc : K * disc - fwd;
         Greeks g;
         g.price = std::max(itm, 0.0);
-        if (itm > 0) g.delta = (type == OptionType::Call ? 1 : -1) * std::exp(-q * std::max(T, 0.0));
+        if (itm > 0) {
+            const double sign = type == OptionType::Call ? 1 : -1;
+            g.delta = sign * std::exp(-q * std::max(T, 0.0));
+            if (T > 0) g.theta = sign * (q * fwd - r * K * disc), g.rho = sign * K * T * disc;
+        }
         return g;
     }
     const double sqrtT = std::sqrt(T);

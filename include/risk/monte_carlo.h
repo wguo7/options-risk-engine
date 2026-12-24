@@ -85,11 +85,12 @@ enum class Estimator { Plain, Antithetic, ControlVariate, AntitheticControl };
 struct McResult {
     double price;
     double std_error;  // from the sample, for this one estimate
+    int paths;         // simulated paths used
 };
 
-// One Monte Carlo estimate from exactly `paths` simulated paths (the sample
-// budget). Antithetic estimators draw paths/2 normal vectors and use each one
-// twice, as z and -z. Control variates use a quantity with a known mean that
+// One Monte Carlo estimate from `paths` simulated paths (the sample budget, at
+// least 1). Antithetic estimators draw paths/2 normal vectors and use each one
+// twice, as z and -z, so an odd budget is rounded up by one path. Control variates use a quantity with a known mean that
 // moves with the payoff, with the regression coefficient fitted on the same
 // sample.
 struct GbmModel {
@@ -109,9 +110,8 @@ inline McResult mc_european_call(const GbmModel& g, int paths, Estimator est, Rn
     double sy = 0, sc = 0, syy = 0, scc = 0, syc = 0;
     long samples = 0;
     for (int done = 0; done < paths;) {
-        const int k = std::min(kBatch, anti ? (paths - done) / 2 : paths - done) & ~1;  // normals this batch
-        if (k <= 0) break;
-        normals(rng, z.data(), k, m, tmp);
+        const int k = std::min(kBatch, anti ? (paths - done + 1) / 2 : paths - done);  // samples this batch
+        normals(rng, z.data(), k + k % 2, m, tmp);  // drawn in pairs
         const int nx = anti ? 2 * k : k;
         for (int i = 0; i < k; ++i) x[static_cast<std::size_t>(i)] = drift + sd * z[static_cast<std::size_t>(i)];
         if (anti)
@@ -130,11 +130,12 @@ inline McResult mc_european_call(const GbmModel& g, int paths, Estimator est, Rn
         samples += k;
         done += nx;
     }
+    const int used = static_cast<int>(anti ? 2 * samples : samples);
     const double n = static_cast<double>(samples), my = sy / n, mc = sc / n;
     const double vy = syy / n - my * my, vc = scc / n - mc * mc, cov = syc / n - my * mc;
-    if (!cv) return {my, std::sqrt(vy / n)};
+    if (!cv) return {my, std::sqrt(std::max(vy, 0.0) / n), used};
     const double beta = vc > 0 ? cov / vc : 0;
-    return {my - beta * (mc - control_mean), std::sqrt(std::max(vy - beta * cov, 0.0) / n)};
+    return {my - beta * (mc - control_mean), std::sqrt(std::max(vy - beta * cov, 0.0) / n), used};
 }
 
 // Discretely monitored arithmetic-average Asian call, averaging the spot on
@@ -159,14 +160,13 @@ inline McResult mc_asian_call(const GbmModel& g, int dates, int paths, Estimator
     double sy = 0, sc = 0, syy = 0, scc = 0, syc = 0;
     long samples = 0;
     for (int done = 0; done < paths;) {
-        const int k = std::min(kBatch, anti ? (paths - done) / 2 : paths - done) & ~1;
-        if (k <= 0) break;
+        const int k = std::min(kBatch, anti ? (paths - done + 1) / 2 : paths - done);
         const int nx = anti ? 2 * k : k;
         std::fill(logs.begin(), logs.begin() + nx, log_s0);
         std::fill(arith.begin(), arith.begin() + nx, 0.0);
         std::fill(geo.begin(), geo.begin() + nx, 0.0);
         for (int step = 0; step < dates; ++step) {
-            normals(rng, z.data(), k, m, tmp);
+            normals(rng, z.data(), k + k % 2, m, tmp);  // drawn in pairs
             for (int i = 0; i < k; ++i) logs[static_cast<std::size_t>(i)] += drift + sd * z[static_cast<std::size_t>(i)];
             if (anti)
                 for (int i = 0; i < k; ++i)
@@ -193,11 +193,12 @@ inline McResult mc_asian_call(const GbmModel& g, int dates, int paths, Estimator
         samples += k;
         done += nx;
     }
+    const int used = static_cast<int>(anti ? 2 * samples : samples);
     const double n = static_cast<double>(samples), my = sy / n, mc = sc / n;
     const double vy = syy / n - my * my, vc = scc / n - mc * mc, cov = syc / n - my * mc;
-    if (!cv) return {my, std::sqrt(vy / n)};
+    if (!cv) return {my, std::sqrt(std::max(vy, 0.0) / n), used};
     const double beta = vc > 0 ? cov / vc : 0;
-    return {my - beta * (mc - control_mean), std::sqrt(std::max(vy - beta * cov, 0.0) / n)};
+    return {my - beta * (mc - control_mean), std::sqrt(std::max(vy - beta * cov, 0.0) / n), used};
 }
 
 }  // namespace risk
