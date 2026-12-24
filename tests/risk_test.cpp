@@ -205,7 +205,9 @@ TEST_P(Engine, ZeroShockHasZeroPnl) {
     const RiskReport r = RiskEngine(default_scenarios(), GetParam()).run(book, m);
     ASSERT_EQ(r.scenarios.size(), 21u);
     for (std::size_t k = 0; k < r.scenarios.size(); ++k)
-        if (r.scenarios[k].spot_rel == 0 && r.scenarios[k].vol_abs == 0) EXPECT_NEAR(r.scenario_pnl[k], 0, 1e-9);
+        if (r.scenarios[k].spot_rel == 0 && r.scenarios[k].vol_abs == 0) {
+            EXPECT_NEAR(r.scenario_pnl[k], 0, 1e-9);
+        }
 }
 
 TEST_P(Engine, SmallSpotShockMatchesDeltaGamma) {

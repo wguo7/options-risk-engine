@@ -50,7 +50,7 @@ private:
 enum class Math { Scalar, Simd };
 
 // Array math: out = f(in), elementwise.
-inline void array_exp(const double* in, double* out, int n, Math m) {
+inline void array_exp(const double* in, double* out, int n, [[maybe_unused]] Math m) {
 #if defined(__APPLE__)
     if (m == Math::Simd) return vvexp(out, in, &n);
 #endif
@@ -58,7 +58,7 @@ inline void array_exp(const double* in, double* out, int n, Math m) {
 }
 
 // Fills z[0..n) (n even) with standard normals by the Box-Muller transform.
-inline void normals(Rng& rng, double* z, int n, Math m, std::vector<double>& tmp) {
+inline void normals(Rng& rng, double* z, int n, [[maybe_unused]] Math m, std::vector<double>& tmp) {
     const int h = n / 2;
     tmp.resize(static_cast<std::size_t>(2 * h));
     double *u1 = tmp.data(), *u2 = tmp.data() + h;
