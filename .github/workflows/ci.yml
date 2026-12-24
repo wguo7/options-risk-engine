@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    env:
+      CXX: ${{ matrix.compiler }}
+      CXXFLAGS: -std=c++20 -O3 -march=native -Wall -Wextra -Wpedantic -Werror -Iinclude
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - run: make all
+      - run: ./build/tests
+      - run: make sanitize
+      - name: Benchmarks run to completion (timings on a shared runner mean little)
+        run: make bench

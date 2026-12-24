@@ -4,10 +4,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <random>
 #include <tuple>
+#include <vector>
 
 #include "risk/binomial.h"
 #include "risk/black_scholes.h"
@@ -215,3 +217,59 @@ TEST_P(Engine, SmallSpotShockMatchesDeltaGamma) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Threads, Engine, ::testing::Values(1u, 3u, 8u));
+
+// An option at or past expiry is worth its exercise value, by every route.
+TEST(Binomial, ExpiredOptionIsWorthItsExerciseValue) {
+    for (double T : {0.0, -0.1}) {
+        AmericanOption put(0, OptionType::Put, 100, T), call(0, OptionType::Call, 100, T);
+        for (double S : {80.0, 100.0, 125.0}) {
+            EXPECT_DOUBLE_EQ(put.price(S, 0.3, 0.05, 0.01), std::max(100 - S, 0.0));
+            EXPECT_DOUBLE_EQ(call.price(S, 0.3, 0.05, 0.01), std::max(S - 100, 0.0));
+            EXPECT_DOUBLE_EQ(put.value(S, 0.3, 0.05, 0.01).price, put.price(S, 0.3, 0.05, 0.01));
+        }
+    }
+    MarketData m{{90}, {0.3}, {0.01}, 0.05};
+    std::vector<Position> book{{std::make_shared<AmericanOption>(0, OptionType::Put, 100, 0.0), 2}};
+    const RiskReport r = RiskEngine().run(book, m);
+    ASSERT_EQ(r.scenarios.size(), r.scenario_pnl.size());
+    for (std::size_t k = 0; k < r.scenarios.size(); ++k)
+        EXPECT_NEAR(r.scenario_pnl[k], 2 * (std::max(100 - 90 * (1 + r.scenarios[k].spot_rel), 0.0) - 10), 1e-9);
+}
+
+// When volatility is small against the drift per step, the usual up
+// probability leaves [0, 1] and the tree's values are meaningless.
+TEST(Binomial, LowVolatilityStaysArbitrageFree) {
+    for (double v : {1e-4, 1e-3, 0.005, 0.02})
+        for (double r : {0.02, 0.10})
+            for (double q : {0.0, 0.06})
+                for (double K : {80.0, 97.0, 100.0, 103.0, 120.0}) {
+                    SCOPED_TRACE(testing::Message() << "v " << v << " r " << r << " q " << q << " K " << K);
+                    const double S = 100, T = 1;
+                    for (OptionType t : {OptionType::Call, OptionType::Put}) {
+                        const double euro = binomial_tree(t, false, S, K, T, r, q, v, 100).price;
+                        EXPECT_NEAR(euro, black_scholes(t, S, K, T, r, q, v).price, 0.02);
+                        const Greeks g = binomial_greeks(t, true, S, K, T, r, q, v, 100);
+                        const double sign = t == OptionType::Call ? 1 : -1;
+                        EXPECT_GE(g.price, std::max(sign * (S - K), 0.0) - 1e-9);
+                        EXPECT_GE(g.price, euro - 1e-9);
+                        EXPECT_LE(g.price, t == OptionType::Call ? S : K);
+                        EXPECT_GE(sign * g.delta, -1e-6);
+                        EXPECT_LE(sign * g.delta, 1 + 1e-6);
+                        for (double x : {g.gamma, g.vega, g.theta, g.rho}) EXPECT_TRUE(std::isfinite(x));
+                    }
+                }
+}
+
+// Where the tree switches to its low-volatility form, the European Greeks still match the closed form.
+TEST(Binomial, LowVolatilityGreeksMatchBlackScholes) {
+    const double S = 100, T = 1, r = 0.10, q = 0, v = 0.02;
+    const int steps = 20;  // drift per step 0.005 against 0.0045 of volatility
+    for (double K : {107.0, 110.0, 113.0}) {
+        const TreeResult t = binomial_tree(OptionType::Call, false, S, K, T, r, q, v, steps);
+        const Greeks b = black_scholes(OptionType::Call, S, K, T, r, q, v);
+        EXPECT_NEAR(t.price, b.price, 0.05) << K;
+        EXPECT_NEAR(t.delta, b.delta, 0.05) << K;
+        EXPECT_NEAR(t.gamma, b.gamma, 0.1 * b.gamma + 0.01) << K;
+        EXPECT_NEAR(t.theta, b.theta, 0.1 * std::abs(b.theta)) << K;
+    }
+}

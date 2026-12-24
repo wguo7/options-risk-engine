@@ -5,8 +5,8 @@
 // Paths are simulated in batches so the math runs over arrays. On Apple
 // platforms the array functions are vForce (vvlog, vvexp, vvsincos,
 // vvsqrt in Accelerate), which use SIMD instructions; the remaining loops are
-// plain arithmetic that the compiler vectorizes. A scalar mode runs the same
-// algorithm with std::log, std::exp and friends, for comparison.
+// plain arithmetic. A scalar mode runs the same algorithm with
+// std::log, std::exp and friends, for comparison.
 
 #include <algorithm>
 #include <cmath>
