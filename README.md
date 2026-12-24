@@ -10,11 +10,11 @@ make sanitize   # the same tests under AddressSanitizer + UBSan
 make bench      # risk engine timing, then Monte Carlo variance and speed
 ```
 
-The Makefile builds with the system C++ compiler (Apple clang on macOS) and `-std=c++20 -O3 -march=native`, links GoogleTest (Homebrew on macOS), and links Apple's Accelerate framework on macOS. Elsewhere the Monte Carlo code falls back to scalar math, so the SIMD path is macOS only. `.github/workflows/ci.yml` builds everything with GCC and clang on Linux, runs the tests there, and runs them again under both sanitizers. All timings below are from macOS.
+The Makefile builds with the system C++ compiler (Apple clang on macOS) and `-std=c++20 -O3 -march=native`, links GoogleTest (Homebrew on macOS), and links Apple's Accelerate framework on macOS. Elsewhere the Monte Carlo code falls back to scalar math, so the SIMD path is macOS only. `.github/workflows/ci.yml` builds everything with GCC and clang on Linux, runs the tests there, and runs them again under both sanitizers. All timings below are from macOS. The Linux runs (`results/linux-ci-2026-12-23-*.txt`) print the same accuracy and variance-reduction figures as the Mac.
 
 ## Results
 
-Measured on 2026-10-20 on an Apple M6 Mac mini (12 cores: 2 "Super", 4 performance, 6 efficiency) with macOS 27 and Apple clang 21. Raw output is in `results/`. A second run on 2026-12-23 from a fresh clone (the files dated `2026-12-23`) reproduced every accuracy and variance figure exactly, and its median times were 18% shorter to 25% longer than the ones below.
+Measured on 2026-10-20 on an Apple M6 Mac mini (12 cores: 2 "Super", 4 performance, 6 efficiency) with macOS 27 and Apple clang 21. Raw output is in `results/`. A second run on 2026-12-23 from a fresh clone (the files dated `2026-12-23`) reproduced every accuracy and variance figure exactly, and its median times were 18% shorter to 25% longer than the ones below. The low-volatility tree described under Design was added after both runs. A repeat of the risk benchmark with it (`results/bench_risk-2026-12-23-after-tree-fix.txt`) printed the same accuracy figures.
 
 ### Risk engine
 

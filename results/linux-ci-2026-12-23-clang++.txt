@@ -1,0 +1,52 @@
+hardware threads: 2
+European + stock: price and Greeks             10000 positions  1 thr  median     0.69 ms  max     0.85 ms  (delta -136.4)
+European + stock: Greeks + 21 scenarios        10000 positions  1 thr  median    12.91 ms  max    19.87 ms  (delta -136.4)
+European + stock: price and Greeks             10000 positions  2 thr  median     0.72 ms  max     0.77 ms  (delta -136.4)
+European + stock: Greeks + 21 scenarios        10000 positions  2 thr  median    10.96 ms  max    23.41 ms  (delta -136.4)
+European + stock: price and Greeks            100000 positions  1 thr  median     6.87 ms  max     6.97 ms  (delta 12897.1)
+European + stock: Greeks + 21 scenarios       100000 positions  1 thr  median   128.50 ms  max   150.85 ms  (delta 12897.1)
+European + stock: price and Greeks            100000 positions  2 thr  median     5.55 ms  max     7.99 ms  (delta 12897.1)
+European + stock: Greeks + 21 scenarios       100000 positions  2 thr  median   107.85 ms  max   111.99 ms  (delta 12897.1)
+100-step vs 2000-step tree, 1000 American options from the book: median / p95 / max abs error
+  price            0.0128 / 0.0583 / 0.1010 (spot 50 to 149)
+  price, relative  0.113% / 0.448% / 1.878% (options worth over 0.05, n=985)
+  delta            0.0002 / 0.0008 / 0.0018
+  gamma, relative  0.26% / 0.69% / 1036.15%
+  vega, relative   1.15% / 4.59% / 10.71%
+10% of options American: Greeks                10000 positions  1 thr  median    39.10 ms  max    43.31 ms  (delta 4717.8)
+10% of options American: Greeks + 21 scen.     10000 positions  1 thr  median   211.71 ms  max   245.20 ms  (delta 4717.8)
+all options American: Greeks                   10000 positions  1 thr  median   389.62 ms  max   402.85 ms  (delta 4700.8)
+all options American: Greeks + 21 scen.        10000 positions  1 thr  median  2025.71 ms  max  2029.87 ms  (delta 4700.8)
+10% of options American: Greeks                10000 positions  2 thr  median    29.51 ms  max    32.30 ms  (delta 4717.8)
+10% of options American: Greeks + 21 scen.     10000 positions  2 thr  median   160.66 ms  max   170.97 ms  (delta 4717.8)
+all options American: Greeks                   10000 positions  2 thr  median   291.30 ms  max   373.47 ms  (delta 4700.8)
+all options American: Greeks + 21 scen.        10000 positions  2 thr  median  1514.19 ms  max  1535.06 ms  (delta 4700.8)
+./build/bench_mc
+
+European call, S=100 K=100 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 2000 estimates each; reference price 13.61642
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                    13.61100      -1.07    5.141e-02       0.0%      226.5         1.0x
+  antithetic               13.61553      -0.23    2.992e-02      41.8%      133.0         2.9x
+  control variate          13.61277      -1.96    6.942e-03      86.5%      223.8         7.5x
+  antithetic + control     13.61751       1.18    1.712e-03      96.7%      133.2        51.1x
+  speed, plain                scalar 225.5 us, SIMD 224.8 us per estimate: 1.00x
+  speed, antithetic + control scalar 132.8 us, SIMD 133.4 us per estimate: 1.00x
+
+European call, S=100 K=130 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 2000 estimates each; reference price 4.39196
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                     4.38900      -0.98    1.830e-02       0.0%      223.8         1.0x
+  antithetic                4.39169      -0.10    1.574e-02      14.0%      132.3         2.0x
+  control variate           4.38909      -1.47    7.629e-03      58.3%      234.6         2.3x
+  antithetic + control      4.39217       0.45    4.294e-04      97.7%      132.3        72.1x
+  speed, plain                scalar 225.0 us, SIMD 225.9 us per estimate: 1.00x
+  speed, antithetic + control scalar 132.7 us, SIMD 132.7 us per estimate: 1.00x
+
+Asian reference: 20M paths, antithetic + control, 8.15641 +/- 0.00012 (1 SE)
+Arithmetic Asian call, 12 monthly averaging dates, S=K=100 T=1 r=5% q=1% vol=30%; 10000 paths per estimate, 500 estimates each; reference price 8.15641
+  estimator                    mean    bias/SE     variance  reduction     us/est   efficiency
+  plain                     8.15449      -0.33    1.693e-02       0.0%     2641.5         1.0x
+  antithetic                8.15523      -0.28    8.770e-03      48.2%     1586.7         3.2x
+  control variate           8.15654       0.55    2.834e-05      99.8%     2640.2       597.4x
+  antithetic + control      8.15655       0.64    2.538e-05      99.9%     1599.3      1101.6x
+  speed, plain                scalar 2660.2 us, SIMD 2641.9 us per estimate: 1.01x
+  speed, antithetic + control scalar 1586.4 us, SIMD 1587.3 us per estimate: 1.00x
